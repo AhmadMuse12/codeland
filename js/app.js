@@ -2607,6 +2607,10 @@ const MODULE_CARDS = [
   { view: 'snippets', icon: '✂️', title: 'اسنیپت‌ها', desc: 'کتابخانه قطعه‌کدهای آماده و کاربردی.' },
   { view: 'cheatsheets', icon: '📚', title: 'چیت‌شیت‌ها', desc: 'خلاصه‌های سریع Git، CSS، JS و بیشتر.' },
   { view: 'typing', icon: '⌨️', title: 'تست تایپ کد', desc: 'سرعت و دقت تایپ کد خود را بسنجید.' },
+  { view: 'terminal', icon: '🖥️', title: 'ترمینال لینوکس', desc: 'شل شبیه‌سازی‌شده با فایل‌سیستم مجازی؛ دستورها را تمرین کنید.' },
+  { view: 'git', icon: '🌿', title: 'شبیه‌ساز Git', desc: 'برنچ، کامیت و مرج را با گراف زنده یاد بگیرید.' },
+  { view: 'python', icon: '🐍', title: 'اجرای پایتون', desc: 'زیرمجموعه آموزشی پایتون، مستقیم داخل مرورگر.' },
+  { view: 'sql', icon: '🗄️', title: 'پلی‌گراند SQL', desc: 'روی جدول‌های نمونه کوئری بزنید؛ JOIN و GROUP BY هم دارد.' },
   { view: 'tools', icon: '🧰', title: 'همه ابزارها', desc: 'مجموعه کامل ابزارهای توسعه‌دهنده کدلند.' },
 ];
 function toolCard(tool) {
@@ -2909,7 +2913,8 @@ function route() {
     const titles = { dashboard: 'کدلند | CodeLand', tools: 'ابزارها | کدلند', settings: 'تنظیمات | کدلند',
       playground: 'پلی‌گراند | کدلند', runner: 'اجرای JS | کدلند', api: 'تست API | کدلند',
       snippets: 'اسنیپت‌ها | کدلند', cheatsheets: 'چیت‌شیت | کدلند', typing: 'تست تایپ کد | کدلند',
-      visualizer: 'ویژوالایزر | کدلند' };
+      visualizer: 'ویژوالایزر | کدلند', terminal: 'ترمینال | کدلند', git: 'شبیه‌ساز Git | کدلند',
+      python: 'اجرای پایتون | کدلند', sql: 'پلی‌گراند SQL | کدلند' };
     document.title = titles[view] || 'کدلند | CodeLand';
   }
   window.scrollTo({ top: 0 });
@@ -2927,6 +2932,8 @@ function paletteSource() {
     ['visualizer', 'ویژوالایزر', '📊', 'الگوریتم‌ها'], ['api', 'تست API', '🌐', 'درخواست HTTP'],
     ['snippets', 'اسنیپت‌ها', '✂️', 'قطعه‌کد آماده'], ['cheatsheets', 'چیت‌شیت', '📚', 'خلاصه‌های سریع'],
     ['typing', 'تست تایپ کد', '⌨️', 'سرعت تایپ'], ['settings', 'تنظیمات', '⚙️', 'تم و داده‌ها'],
+    ['terminal', 'ترمینال لینوکس', '🖥️', 'شل و فایل‌سیستم مجازی'], ['git', 'شبیه‌ساز Git', '🌿', 'برنچ و مرج تصویری'],
+    ['python', 'اجرای پایتون', '🐍', 'پایتون آموزشی در مرورگر'], ['sql', 'پلی‌گراند SQL', '🗄️', 'کوئری روی جدول نمونه'],
   ].map(([view, title, icon, desc]) => ({ kind: 'view', view, title, icon, desc, cat: 'بخش' }));
   const tools = TOOLS.map((t) => ({
     kind: 'tool', view: 'tool', param: t.id, title: t.titleFa, icon: t.icon,
@@ -3036,6 +3043,9 @@ function promptInstall() {
    ============================================================ */
 window.CL = {
   registerView,
+  addTool: defTool,
+  toolHead,
+  bindCommon,
   navigate,
   toast,
   copyText,
@@ -3045,7 +3055,7 @@ window.CL = {
   tools: TOOLS,
   openPalette,
   download,
-  version: '1.0.0',
+  version: '2.0.0',
 };
 
 /* ============================================================

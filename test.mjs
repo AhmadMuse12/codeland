@@ -313,3 +313,164 @@ test('hashText sha-256 known vector', async () => {
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   assert.equal((await T.hashText('سلام', 'sha512')).length, 128);
 });
+
+/* ================= v2: engines, terminal/git, tools2, data2 ================= */
+import { runPython } from './js/pylite.js';
+import { sampleDatabase, executeSQL } from './js/sqlengine.js';
+import { createShell, createGitSim } from './js/termgit.js';
+import Tools2 from './js/tools2.js';
+import CLData from './js/data.js';
+import { additions } from './js/data2.js';
+
+test('pylite: recursion + fizzbuzz + list comp', () => {
+  const r = runPython('def fib(n):\n    return n if n < 2 else fib(n-1) + fib(n-2)\nprint([fib(i) for i in range(8)])');
+  assert.equal(r.error, null);
+  assert.equal(r.output.trim(), '[0, 1, 1, 2, 3, 5, 8, 13]');
+  const f = runPython('for i in range(1, 16):\n    print("FizzBuzz" if i % 15 == 0 else "Fizz" if i % 3 == 0 else "Buzz" if i % 5 == 0 else i)');
+  assert.match(f.output, /FizzBuzz/);
+});
+
+test('pylite: python semantics + dict + f-string', () => {
+  const r = runPython('print(-7 // 2, -7 % 2, 4 / 2)\nd = {}\nfor w in "a b a".split():\n    d[w] = d.get(w, 0) + 1\nprint(d)\nprint(f"pi={3.14159:.2f}")');
+  assert.equal(r.error, null);
+  assert.match(r.output, /-4 1 2\.0/);
+  assert.match(r.output, /\{'a': 2, 'b': 1\}/);
+  assert.match(r.output, /pi=3\.14/);
+});
+
+test('pylite: errors carry line numbers; loop guard', () => {
+  const e = runPython('x = 1\nprint(y)');
+  assert.equal(e.error.line, 2);
+  const z = runPython('a = 10\nb = 0\nprint(a / b)');
+  assert.equal(z.error.line, 3);
+  const inf = runPython('while True:\n    pass');
+  assert.ok(inf.error);
+});
+
+test('sql: select/where/order/limit + like', () => {
+  const db = sampleDatabase();
+  const r = executeSQL(db, "SELECT name, age FROM users WHERE age >= 30 ORDER BY age DESC LIMIT 2");
+  assert.equal(r.rows.length, 2);
+  assert.ok(r.rows[0][1] >= r.rows[1][1]);
+  const like = executeSQL(db, "SELECT name FROM products WHERE name LIKE '%گوشی%' OR name LIKE '%لپ%'");
+  assert.ok(like.rows.length >= 1);
+});
+
+test('sql: join + group by + aggregates', () => {
+  const db = sampleDatabase();
+  const r = executeSQL(db, 'SELECT u.name, SUM(p.price * o.qty) AS total, COUNT(*) AS n FROM orders o JOIN users u ON o.user_id = u.id JOIN products p ON o.product_id = p.id GROUP BY u.name ORDER BY total DESC');
+  assert.equal(r.columns[1], 'total');
+  assert.ok(r.rows[0][1] >= r.rows[1][1]);
+  assert.ok(r.rows.every((row) => row[2] >= 1));
+});
+
+test('sql: insert/update/delete/create + error', () => {
+  const db = sampleDatabase();
+  executeSQL(db, "INSERT INTO users (name, city, age) VALUES ('تست', 'قم', 20)");
+  assert.equal(executeSQL(db, "SELECT COUNT(*) AS n FROM users WHERE city = 'قم'").rows[0][0], 1);
+  executeSQL(db, "UPDATE users SET age = 21 WHERE name = 'تست'");
+  assert.equal(executeSQL(db, "SELECT age FROM users WHERE name = 'تست'").rows[0][0], 21);
+  executeSQL(db, "DELETE FROM users WHERE name = 'تست'");
+  assert.equal(executeSQL(db, "SELECT COUNT(*) AS n FROM users WHERE name = 'تست'").rows[0][0], 0);
+  executeSQL(db, 'CREATE TABLE t (id INT, v TEXT)');
+  executeSQL(db, "INSERT INTO t VALUES (1, 'x')");
+  assert.equal(executeSQL(db, 'SELECT v FROM t').rows[0][0], 'x');
+  assert.throws(() => executeSQL(db, 'SELECT * FROM nope'));
+});
+
+test('terminal: fs ops, redirect, pipe, find, completion', () => {
+  const sh = createShell();
+  sh.exec('mkdir -p a/b');
+  sh.exec('echo hello world > a/b/f.txt');
+  assert.match(sh.exec('cat a/b/f.txt | grep hello | wc -l').output, /1/);
+  assert.match(sh.exec('find . -name "*.py"').output, /hello\.py/);
+  sh.exec('cd a/b');
+  assert.equal(sh.cwd, '/home/user/a/b');
+  assert.match(sh.exec('pwd').output, /a\/b/);
+  assert.ok(sh.complete('ca', 'ca').includes('cat'));
+  const saved = sh.serialize();
+  const sh2 = createShell(saved);
+  assert.match(sh2.exec('cat /home/user/a/b/f.txt').output, /hello world/);
+});
+
+test('git sim: branch + true merge has 2 parents', () => {
+  const g = createGitSim();
+  g.exec('git init');
+  g.exec('echo hi > a.txt'); g.exec('git add .'); g.exec('git commit -m first');
+  g.exec('git checkout -b feature');
+  g.exec('echo x > b.txt'); g.exec('git add .'); g.exec('git commit -m feat');
+  g.exec('git checkout main');
+  g.exec('echo y > c.txt'); g.exec('git add .'); g.exec('git commit -m main2');
+  g.exec('git merge feature');
+  const st = g.state();
+  const merge = st.commits[st.commits.length - 1];
+  assert.equal(merge.parents.length, 2);
+  assert.ok(st.branches.feature && st.branches.main);
+  assert.match(g.exec('git log --oneline').output, /Merge branch/);
+});
+
+test('tools2: totp RFC 6238 vectors', () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // ASCII 12345678901234567890
+  assert.equal(Tools2.totp(secret, 59, 8), '94287082');
+  assert.equal(Tools2.totp(secret, 59, 6), '287082');
+  assert.equal(Tools2.totp(secret, 1111111109, 8), '07081804');
+});
+
+test('tools2: semver compare + ranges', () => {
+  assert.equal(Tools2.semverCompare('1.2.3', '1.10.0'), -1);
+  assert.equal(Tools2.semverCompare('2.0.0', '2.0.0'), 0);
+  assert.ok(Tools2.semverSatisfies('1.5.0', '^1.2.0'));
+  assert.ok(!Tools2.semverSatisfies('2.0.0', '^1.2.0'));
+  assert.ok(Tools2.semverSatisfies('1.2.9', '~1.2.3'));
+  assert.ok(Tools2.semverSatisfies('3.1.0', '>=2.0.0 <4.0.0 || 5.x'));
+});
+
+test('tools2: csv/json round-trip with quotes', () => {
+  const csv = 'name,note\n"Ali, A","said ""hi"""\nSara,ok';
+  const rows = Tools2.csvToJson(csv);
+  assert.equal(rows[0].name, 'Ali, A');
+  assert.equal(rows[0].note, 'said "hi"');
+  const back = Tools2.jsonToCsv(rows);
+  assert.deepEqual(Tools2.csvToJson(back), rows);
+});
+
+test('tools2: yaml subset parse + emit', () => {
+  const obj = Tools2.parseYaml('name: codeland\nport: 8080\ntags:\n  - dev\n  - fa\ndb:\n  host: localhost\n  ssl: true');
+  assert.equal(obj.name, 'codeland');
+  assert.equal(obj.port, 8080);
+  assert.deepEqual(obj.tags, ['dev', 'fa']);
+  assert.equal(obj.db.ssl, true);
+  assert.match(Tools2.jsonToYaml({ a: 1, b: ['x'] }), /a: 1/);
+});
+
+test('tools2: jsonpath, contrast, curl, ua', () => {
+  const data = { store: { book: [{ title: 'A', price: 5 }, { title: 'B', price: 15 }] } };
+  assert.deepEqual(Tools2.jsonPathQuery(data, '$.store.book[*].title'), ['A', 'B']);
+  assert.deepEqual(Tools2.jsonPathQuery(data, '$..price'), [5, 15]);
+  assert.equal(Tools2.contrastRatio('#000000', '#ffffff'), 21);
+  const curl = Tools2.buildCurl({ method: 'POST', url: 'https://api.example.com/x', headers: { 'Content-Type': 'application/json' }, body: '{"a":1}' });
+  assert.match(curl, /curl -X POST/);
+  assert.match(curl, /Content-Type: application\/json/);
+  const ua = Tools2.parseUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36');
+  assert.match(JSON.stringify(ua), /Chrome/);
+  assert.match(JSON.stringify(ua), /Android/);
+});
+
+test('tools2: env, headers, generators, encodings', () => {
+  const env = Tools2.parseEnv('A=1\n# comment\nB="two words"\nBAD LINE');
+  assert.ok(JSON.stringify(env).includes('A'));
+  assert.match(Tools2.dockerCompose({ services: ['postgres', 'redis'] }), /postgres/);
+  assert.match(Tools2.nginxConfig({ mode: 'proxy', domain: 'example.com', port: 3000 }), /proxy_pass/);
+  assert.equal(Tools2.hexToText(Tools2.textToHex('سلام')), 'سلام');
+  assert.match(Tools2.cronToSystemd('0 9 * * *'), /09:00|9:00/);
+  assert.match(Tools2.formatXml('<a><b>x</b></a>'), /<b>x<\/b>/);
+});
+
+test('data2: expansion counts + unique ids', () => {
+  assert.ok(additions.snippets.length >= 45);
+  assert.ok(additions.templates.length >= 4);
+  const cheatAdded = Object.values(additions.cheatsheets).reduce((s, v) => s + (Array.isArray(v) ? v.length : v.entries.length), 0);
+  assert.ok(cheatAdded >= 100);
+  const ids = new Set([...CLData.snippets.map((s) => s.id), ...additions.snippets.map((s) => s.id)]);
+  assert.equal(ids.size, CLData.snippets.length + additions.snippets.length);
+});

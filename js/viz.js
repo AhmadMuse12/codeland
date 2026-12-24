@@ -1,4 +1,4 @@
-/* CodeLand — viz.js : visualizer (sorting / pathfinding / binary search / stack & queue) */
+/* CodeLand — viz.js : visualizer (sorting / pathfinding / binary search / stack & queue / BST / linked list) */
 (function () {
   'use strict';
 
@@ -41,7 +41,33 @@
       '.cl-queue-item.front{background:#238636;font-weight:800}',
       '@keyframes cl-pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}',
       '.cl-viz input[type=range]{accent-color:#238636}',
-      '.cl-flexwrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+      '.cl-flexwrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+      '.cl-bst-wrap{overflow-x:auto;direction:ltr;background:var(--bg,#0d1117);border:1px solid var(--border,#30363d);border-radius:10px;padding:10px;min-height:120px}',
+      '.cl-bst-svg{display:block;margin:0 auto}',
+      '.cl-bst-edge{stroke:#484f58;stroke-width:2}',
+      '.cl-bst-node circle{fill:var(--surface,#161b22);stroke:#58a6ff;stroke-width:2;transition:fill .25s,stroke .25s}',
+      '.cl-bst-node text{fill:var(--text,#e6edf3);font-size:14px;font-weight:700;text-anchor:middle;dominant-baseline:central;font-family:ui-monospace,Menlo,Consolas,monospace}',
+      '.cl-bst-node.path circle{fill:#d29922;stroke:#d29922}.cl-bst-node.path text{fill:#111}',
+      '.cl-bst-node.visit circle{fill:#8957e5;stroke:#8957e5}.cl-bst-node.visit text{fill:#fff}',
+      '.cl-bst-node.done circle{fill:#1f6feb;stroke:#1f6feb}.cl-bst-node.done text{fill:#fff}',
+      '.cl-bst-node.found circle,.cl-bst-node.new circle{fill:#238636;stroke:#3fb950;stroke-width:3}',
+      '.cl-bst-node.found text,.cl-bst-node.new text{fill:#fff}',
+      '.cl-bst-node.danger circle{fill:#f85149;stroke:#f85149}.cl-bst-node.danger text{fill:#fff}',
+      '.cl-trav{display:flex;flex-wrap:wrap;gap:6px;direction:ltr;align-items:center;min-height:38px}',
+      '.cl-trav-chip{min-width:40px;padding:7px 6px;text-align:center;border:1px solid #1f6feb;border-radius:8px;background:var(--surface,#161b22);font-family:ui-monospace,Menlo,Consolas,monospace;animation:cl-pop .2s}',
+      '.cl-trav-arrow{opacity:.55}',
+      '.cl-ll{display:flex;align-items:flex-start;gap:6px;direction:ltr;overflow-x:auto;padding:12px 8px;border:2px dashed var(--border,#30363d);border-radius:10px;min-height:104px}',
+      '.cl-ll-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}',
+      '.cl-ll-tag{height:18px;font-size:11px;font-weight:800;color:#3fb950;white-space:nowrap}',
+      '.cl-ll-tag.is-tail{color:#c297ff}',
+      '.cl-ll-node{min-width:58px;padding:10px 8px;text-align:center;border:2px solid #58a6ff;border-radius:10px;background:var(--surface,#161b22);font-family:ui-monospace,Menlo,Consolas,monospace;transition:all .15s;animation:cl-pop .2s;white-space:nowrap}',
+      '.cl-ll-node.is-head{border-color:#238636}.cl-ll-node.is-tail{border-color:#8957e5}',
+      '.cl-ll-node small{display:block;font-size:10px;opacity:.7;margin-top:3px}',
+      '.cl-ll-node.hl{background:#d29922;color:#111;font-weight:800;transform:scale(1.1)}',
+      '.cl-ll-node.found,.cl-ll-node.new{background:#238636;color:#fff;font-weight:800;transform:scale(1.1)}',
+      '.cl-ll-node.danger{background:#f85149;color:#fff;font-weight:800}',
+      '.cl-ll-arrow{font-size:20px;opacity:.7;padding-top:34px;flex:0 0 auto}',
+      '.cl-ll-null{padding:10px 12px;text-align:center;border:2px dashed var(--border,#30363d);border-radius:10px;opacity:.65;font-family:ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -55,6 +81,157 @@
     }
     return { sorted: a, comparisons: cmp, swaps: swp, steps: steps };
   }
+
+  /* === PURE-LOGIC-START (BST + linked list; DOM-less, testable) === */
+  /* ---- Binary search tree: node = { value, left, right }, values unique ---- */
+  function bstNode(value) { return { value: value, left: null, right: null }; }
+  function bstInsert(root, value) {
+    if (!root) return { root: bstNode(value), path: [], inserted: true, duplicate: false };
+    var path = [], cur = root;
+    for (;;) {
+      path.push(cur.value);
+      if (value === cur.value) return { root: root, path: path, inserted: false, duplicate: true };
+      if (value < cur.value) {
+        if (!cur.left) { cur.left = bstNode(value); break; }
+        cur = cur.left;
+      } else {
+        if (!cur.right) { cur.right = bstNode(value); break; }
+        cur = cur.right;
+      }
+    }
+    return { root: root, path: path, inserted: true, duplicate: false };
+  }
+  function bstSearch(root, value) {
+    var path = [], cur = root;
+    while (cur) {
+      path.push(cur.value);
+      if (value === cur.value) return { found: true, path: path };
+      cur = value < cur.value ? cur.left : cur.right;
+    }
+    return { found: false, path: path };
+  }
+  /* kind: 'leaf' | 'one' (one child) | 'two' (two children -> inorder successor) */
+  function bstDelete(root, value) {
+    var path = [], cur = root, parent = null;
+    while (cur && cur.value !== value) {
+      path.push(cur.value); parent = cur;
+      cur = value < cur.value ? cur.left : cur.right;
+    }
+    if (!cur) return { root: root, deleted: false, path: path, kind: null, successor: null };
+    path.push(cur.value);
+    if (cur.left && cur.right) {
+      var succ = cur.right, succParent = cur;
+      while (succ.left) { succParent = succ; succ = succ.left; }
+      var successor = succ.value;
+      cur.value = successor;
+      if (succParent === cur) succParent.right = succ.right; else succParent.left = succ.right;
+      return { root: root, deleted: true, path: path, kind: 'two', successor: successor };
+    }
+    var kind = (!cur.left && !cur.right) ? 'leaf' : 'one';
+    var child = cur.left || cur.right;
+    if (!parent) root = child;
+    else if (parent.left === cur) parent.left = child;
+    else parent.right = child;
+    return { root: root, deleted: true, path: path, kind: kind, successor: null };
+  }
+  function bstTraverse(root, order) {
+    var out = [];
+    (function walk(n) {
+      if (!n) return;
+      if (order === 'preorder') out.push(n.value);
+      walk(n.left);
+      if (order === 'inorder') out.push(n.value);
+      walk(n.right);
+      if (order === 'postorder') out.push(n.value);
+    })(root);
+    return out;
+  }
+  function bstHeight(root) { /* in levels: empty = 0, single node = 1 */
+    return root ? 1 + Math.max(bstHeight(root.left), bstHeight(root.right)) : 0;
+  }
+  function bstCount(root) { return root ? 1 + bstCount(root.left) + bstCount(root.right) : 0; }
+  /* layout: x by inorder index (so subtrees never overlap), y by depth */
+  function bstLayout(root) {
+    var nodes = [], counter = 0;
+    (function walk(n, depth, parent) {
+      if (!n) return;
+      walk(n.left, depth + 1, n.value);
+      nodes.push({ value: n.value, depth: depth, order: counter++, parent: parent });
+      walk(n.right, depth + 1, n.value);
+    })(root, 0, null);
+    return nodes;
+  }
+
+  /* ---- Singly linked list: node = { value, next } ---- */
+  function llNode(value) { return { value: value, next: null }; }
+  function llFromArray(values) {
+    var head = null;
+    for (var i = values.length - 1; i >= 0; i--) { var n = llNode(values[i]); n.next = head; head = n; }
+    return head;
+  }
+  function llToArray(head) {
+    var out = [];
+    for (var cur = head; cur; cur = cur.next) out.push(cur.value);
+    return out;
+  }
+  function llLength(head) {
+    var n = 0;
+    for (var cur = head; cur; cur = cur.next) n++;
+    return n;
+  }
+  function llAppend(head, value) {
+    if (!head) return llNode(value);
+    var cur = head;
+    while (cur.next) cur = cur.next;
+    cur.next = llNode(value);
+    return head;
+  }
+  function llPrepend(head, value) {
+    var n = llNode(value); n.next = head;
+    return n;
+  }
+  function llInsertAt(head, index, value) {
+    var len = llLength(head);
+    if (index < 0 || index > len) return { head: head, ok: false };
+    if (index === 0) return { head: llPrepend(head, value), ok: true };
+    var cur = head;
+    for (var i = 0; i < index - 1; i++) cur = cur.next;
+    var n = llNode(value); n.next = cur.next; cur.next = n;
+    return { head: head, ok: true };
+  }
+  function llDeleteValue(head, value) {
+    var cur = head, prev = null, index = 0;
+    while (cur) {
+      if (String(cur.value) === String(value)) {
+        if (prev) prev.next = cur.next; else head = cur.next;
+        return { head: head, deleted: true, index: index };
+      }
+      prev = cur; cur = cur.next; index++;
+    }
+    return { head: head, deleted: false, index: -1 };
+  }
+  function llDeleteIndex(head, index) {
+    var len = llLength(head);
+    if (index < 0 || index >= len) return { head: head, deleted: false, value: null };
+    if (index === 0) return { head: head.next, deleted: true, value: head.value };
+    var cur = head;
+    for (var i = 0; i < index - 1; i++) cur = cur.next;
+    var removed = cur.next;
+    cur.next = removed.next;
+    return { head: head, deleted: true, value: removed.value };
+  }
+  function llSearch(head, value) {
+    var index = 0;
+    for (var cur = head; cur; cur = cur.next, index++)
+      if (String(cur.value) === String(value)) return index;
+    return -1;
+  }
+  function llReverse(head) {
+    var prev = null, cur = head;
+    while (cur) { var next = cur.next; cur.next = prev; prev = cur; cur = next; }
+    return prev;
+  }
+  /* === PURE-LOGIC-END === */
 
   /* ================= SORTING ================= */
   var ALGOS = {
@@ -494,6 +671,361 @@
     registerCleanup(function () {});
   }
 
+  /* ================= BST ================= */
+  function buildBST(root, registerCleanup) {
+    var MAX = 31, tree = null, timers = [];
+    [50, 30, 70, 20, 40, 60, 80].forEach(function (v) { tree = bstInsert(tree, v).root; });
+    root.innerHTML =
+      '<p class="muted">در <b>درخت جست‌وجوی دودویی</b> هر گره یک قانون دارد: همهٔ گره‌های زیردرخت <b>چپ</b> کوچک‌تر و همهٔ گره‌های زیردرخت <b>راست</b> بزرگ‌تر از خودش‌اند. ' +
+      'برای همین جستجو در هر گام نصف درخت را کنار می‌گذارد.</p>' +
+      '<div class="toolbar cl-flexwrap mt">' +
+      ' <label>مقدار: <input class="input" data-r="value" type="number" dir="ltr" style="width:110px" placeholder="مثلاً 45"></label>' +
+      ' <button class="btn btn-primary" data-r="insert">➕ درج</button>' +
+      ' <button class="btn" data-r="search">🔍 جستجو</button>' +
+      ' <button class="btn" data-r="delete">🗑 حذف</button>' +
+      ' <button class="btn" data-r="random">🎲 درخت تصادفی</button>' +
+      ' <button class="btn btn-ghost" data-r="clear">پاک کردن</button></div>' +
+      '<div class="cl-flexwrap mt"><span class="badge">تعداد گره‌ها: <b data-r="count"></b></span>' +
+      ' <span class="badge">ارتفاع (سطح): <b data-r="height"></b></span>' +
+      ' <span class="badge">ریشه: <b data-r="root-val"></b></span>' +
+      ' <span class="badge">کمینه – بیشینه: <b data-r="minmax"></b></span></div>' +
+      '<div class="cl-bst-wrap mt" data-r="tree"></div>' +
+      '<div class="cl-flexwrap mt"><span class="muted">پیمایش:</span>' +
+      ' <button class="btn" data-r="trav-inorder">میان‌ترتیب (Inorder)</button>' +
+      ' <button class="btn" data-r="trav-preorder">پیش‌ترتیب (Preorder)</button>' +
+      ' <button class="btn" data-r="trav-postorder">پس‌ترتیب (Postorder)</button></div>' +
+      '<div class="cl-trav mt" data-r="trav"></div>' +
+      '<div class="output mt" data-r="log" dir="rtl"></div>' +
+      '<div class="card mt"><strong>پیچیدگی و نکته‌ها</strong><p class="muted mt">' +
+      'جستجو، درج و حذف همگی <span dir="ltr">O(h)</span> هستند (h = ارتفاع). اگر درخت متعادل بماند <span dir="ltr">h ≈ log n</span> و خیلی سریع است؛ ' +
+      'ولی اگر مقادیر را مرتب درج کنی، درخت به یک خط راست (شبیه لیست) تبدیل می‌شود و <span dir="ltr">O(n)</span> می‌شود — خودت امتحان کن! ' +
+      'پیمایش <b>میان‌ترتیب</b> همیشه مقادیر را مرتب‌شده تحویل می‌دهد. حذف گرهٔ دوفرزندی با «جانشین» انجام می‌شود: کوچک‌ترین گرهٔ زیردرخت راست.</p></div>';
+    var q = function (s) { return root.querySelector('[data-r="' + s + '"]'); };
+
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    function log(msg) { q('log').textContent = msg; }
+    function pathText(path) { return path.map(function (v) { return fa(v); }).join(' ← '); }
+
+    function draw(highlights) {
+      highlights = highlights || {};
+      var count = bstCount(tree), sorted = bstTraverse(tree, 'inorder');
+      q('count').textContent = fa(count);
+      q('height').textContent = fa(bstHeight(tree));
+      q('root-val').textContent = tree ? fa(tree.value) : '—';
+      q('minmax').textContent = count ? fa(sorted[0]) + ' – ' + fa(sorted[count - 1]) : '—';
+      if (!tree) {
+        q('tree').innerHTML = '<div class="empty-state">درخت خالی است؛ یک مقدار درج کن یا «درخت تصادفی» را بزن 🌳</div>';
+        return;
+      }
+      var DX = 64, DY = 78, R = 21, TOP = 34;
+      var nodes = bstLayout(tree), pos = {};
+      nodes.forEach(function (n) { pos[n.value] = { x: (n.order + 0.5) * DX, y: TOP + n.depth * DY }; });
+      var width = Math.max(360, count * DX), height = TOP + bstHeight(tree) * DY;
+      var edges = nodes.filter(function (n) { return n.parent != null; }).map(function (n) {
+        var a = pos[n.parent], b = pos[n.value];
+        return '<line class="cl-bst-edge" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '"/>';
+      }).join('');
+      var circles = nodes.map(function (n) {
+        var p = pos[n.value], cls = highlights[n.value] ? ' ' + highlights[n.value] : '';
+        return '<g class="cl-bst-node' + cls + '"><title>' + fa(n.value) + '</title>' +
+          '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + R + '"/>' +
+          '<text x="' + p.x + '" y="' + (p.y + 1) + '">' + fa(n.value) + '</text></g>';
+      }).join('');
+      q('tree').innerHTML = '<svg class="cl-bst-svg" width="' + width + '" height="' + height +
+        '" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="درخت جست‌وجوی دودویی">' +
+        edges + circles + '</svg>';
+    }
+    /* highlight seq step by step: trail = visited, current, final = last node */
+    function animateSeq(seq, opts) {
+      clearTimers();
+      opts = opts || {};
+      if (!seq.length) { draw({}); if (opts.done) opts.done(); return; }
+      var interval = opts.interval || 450;
+      (function step(i) {
+        var hl = {};
+        for (var j = 0; j < i; j++) hl[seq[j]] = opts.trail || 'path';
+        hl[seq[i]] = i === seq.length - 1 && opts.final ? opts.final : (opts.current || opts.trail || 'path');
+        draw(hl);
+        if (opts.onStep) opts.onStep(i);
+        if (i < seq.length - 1) later(function () { step(i + 1); }, interval);
+        else if (opts.done) later(opts.done, interval);
+      })(0);
+    }
+    function readValue() {
+      var raw = q('value').value.trim(), v = Number(raw);
+      if (raw === '' || !isFinite(v) || Math.floor(v) !== v || v < -999 || v > 999) {
+        log('⚠️ یک عدد صحیح بین ' + fa(-999) + ' و ' + fa(999) + ' وارد کن.');
+        q('value').focus();
+        return null;
+      }
+      return v;
+    }
+    function resetTrav() {
+      q('trav').innerHTML = '<span class="muted" dir="rtl">ترتیب پیمایش اینجا نمایش داده می‌شود.</span>';
+    }
+
+    q('insert').addEventListener('click', function () {
+      var v = readValue(); if (v == null) return;
+      if (bstCount(tree) >= MAX && !bstSearch(tree, v).found) {
+        log('درخت پر است! (حداکثر ' + fa(MAX) + ' گره برای خوانایی)'); return;
+      }
+      var res = bstInsert(tree, v);
+      if (res.duplicate) {
+        animateSeq(res.path, { final: 'danger', done: function () {
+          log('⚠️ مقدار ' + fa(v) + ' از قبل در درخت هست؛ در BST مقدار تکراری درج نمی‌شود. مسیر: ' + pathText(res.path));
+        } });
+        return;
+      }
+      tree = res.root;
+      log('در حال درج ' + fa(v) + '…');
+      animateSeq(res.path.concat([v]), { final: 'new', done: function () {
+        log('✅ ' + fa(v) + ' درج شد' + (res.path.length
+          ? ' — مسیر از ریشه: ' + pathText(res.path.concat([v])) + ' (در هر گره: کوچک‌تر = چپ، بزرگ‌تر = راست).'
+          : ' — این اولین گره و ریشهٔ درخت شد.'));
+      } });
+      q('value').value = ''; q('value').focus();
+    });
+    q('search').addEventListener('click', function () {
+      var v = readValue(); if (v == null) return;
+      if (!tree) { log('درخت خالی است؛ چیزی برای جستجو نیست ⛔'); return; }
+      var res = bstSearch(tree, v);
+      log('در حال جستجوی ' + fa(v) + '…');
+      animateSeq(res.path, { final: res.found ? 'found' : 'danger', done: function () {
+        log(res.found
+          ? '✅ ' + fa(v) + ' پیدا شد — مسیر جستجو: ' + pathText(res.path) + ' (' + fa(res.path.length) + ' مقایسه).'
+          : '⛔ ' + fa(v) + ' در درخت نیست — مسیر جستجو: ' + pathText(res.path) + ' و بعد به جای خالی (null) رسیدیم.');
+      } });
+    });
+    q('delete').addEventListener('click', function () {
+      var v = readValue(); if (v == null) return;
+      if (!tree) { log('درخت خالی است؛ چیزی برای حذف نیست ⛔'); return; }
+      var res = bstDelete(tree, v);
+      if (!res.deleted) {
+        animateSeq(res.path, { final: 'danger', done: function () {
+          log('⛔ ' + fa(v) + ' در درخت نیست، پس چیزی حذف نشد. مسیر جستجو: ' + pathText(res.path));
+        } });
+        return;
+      }
+      tree = res.root;
+      var seq = res.path.slice(), final = 'path';
+      if (res.kind === 'two') { seq[seq.length - 1] = res.successor; final = 'new'; }
+      else seq = seq.slice(0, -1);
+      var msg = res.kind === 'leaf'
+        ? '🗑 ' + fa(v) + ' حذف شد — گرهٔ برگ بود (بدون فرزند)، پس ساده جدا شد.'
+        : res.kind === 'one'
+          ? '🗑 ' + fa(v) + ' حذف شد — فقط یک فرزند داشت، پس فرزندش جایش را گرفت.'
+          : '🗑 ' + fa(v) + ' حذف شد — دو فرزند داشت، پس جانشینش (کوچک‌ترینِ زیردرخت راست = ' + fa(res.successor) + ') جایش نشست.';
+      if (seq.length) animateSeq(seq, { final: final, done: function () { log(msg); } });
+      else { clearTimers(); draw({}); log(msg); }
+      resetTrav();
+    });
+    q('random').addEventListener('click', function () {
+      clearTimers();
+      var set = new Set();
+      while (set.size < 9) set.add(5 + Math.floor(Math.random() * 91));
+      var values = Array.from(set);
+      tree = null;
+      values.forEach(function (v) { tree = bstInsert(tree, v).root; });
+      draw({}); resetTrav();
+      log('🎲 درخت تصادفی ساخته شد — ترتیب درج: ' + values.map(function (v) { return fa(v); }).join('، '));
+    });
+    q('clear').addEventListener('click', function () {
+      clearTimers(); tree = null; draw({}); resetTrav();
+      log('درخت پاک شد.');
+    });
+    var TRAVERSALS = {
+      inorder: 'میان‌ترتیب (چپ ← گره ← راست): خروجی همیشه مرتب‌شده است! 🎯',
+      preorder: 'پیش‌ترتیب (گره ← چپ ← راست): برای کپی‌کردن یا ذخیرهٔ ساختار درخت کاربرد دارد.',
+      postorder: 'پس‌ترتیب (چپ ← راست ← گره): برای حذف درخت یا محاسبهٔ عبارت‌ها کاربرد دارد.'
+    };
+    Object.keys(TRAVERSALS).forEach(function (order) {
+      q('trav-' + order).addEventListener('click', function () {
+        if (!tree) { log('درخت خالی است؛ پیمایشی در کار نیست ⛔'); return; }
+        var seq = bstTraverse(tree, order);
+        animateSeq(seq, {
+          trail: 'done', current: 'visit', final: 'done', interval: 550,
+          onStep: function (i) {
+            q('trav').innerHTML = seq.slice(0, i + 1).map(function (v, k) {
+              return (k ? '<span class="cl-trav-arrow">→</span>' : '') +
+                '<span class="cl-trav-chip">' + fa(v) + '</span>';
+            }).join('');
+          },
+          done: function () { log('پیمایش ' + TRAVERSALS[order]); }
+        });
+      });
+    });
+    q('value').addEventListener('keydown', function (e) { if (e.key === 'Enter') q('insert').click(); });
+    draw({}); resetTrav();
+    log('یک مقدار وارد کن و درج، جستجو یا حذف را بزن؛ یا پیمایش‌ها را امتحان کن 🌳');
+    registerCleanup(clearTimers);
+  }
+
+  /* ================= LINKED LIST ================= */
+  function buildLinkedList(root, registerCleanup) {
+    var MAX = 14, head = llFromArray([10, 20, 30, 40]), logs = [], timers = [];
+    root.innerHTML =
+      '<p class="muted">در <b>لیست پیوندی</b> هر گره یک مقدار و یک اشاره‌گر <span dir="ltr">next</span> به گرهٔ بعدی دارد؛ ' +
+      'آخرین گره به <span dir="ltr">null</span> اشاره می‌کند. برخلاف آرایه، برای رسیدن به یک گره باید از <span dir="ltr">head</span> قدم‌به‌قدم جلو رفت.</p>' +
+      '<div class="toolbar cl-flexwrap mt">' +
+      ' <label>مقدار: <input class="input" data-r="value" dir="ltr" style="width:110px" placeholder="مقدار"></label>' +
+      ' <label>اندیس: <input class="input" data-r="index" type="number" dir="ltr" style="width:80px" placeholder="0"></label></div>' +
+      '<div class="cl-flexwrap mt">' +
+      ' <button class="btn btn-primary" data-r="append">append — افزودن به انتها</button>' +
+      ' <button class="btn" data-r="prepend">prepend — افزودن به ابتدا</button>' +
+      ' <button class="btn" data-r="insert-at">درج در اندیس</button>' +
+      ' <button class="btn" data-r="delete-value">حذف مقدار</button>' +
+      ' <button class="btn" data-r="delete-index">حذف اندیس</button>' +
+      ' <button class="btn" data-r="search">🔍 جستجو</button>' +
+      ' <button class="btn" data-r="reverse">↩ معکوس کردن (reverse)</button>' +
+      ' <button class="btn btn-ghost" data-r="clear">پاک کردن</button></div>' +
+      '<div class="mt"><span class="badge">اندازه: <b data-r="size"></b></span></div>' +
+      '<div class="cl-ll mt" data-r="list"></div>' +
+      '<div class="output mt" data-r="log" dir="rtl"></div>' +
+      '<div class="card mt"><strong>پیچیدگی و نکته‌ها</strong><p class="muted mt">' +
+      'دسترسی و جستجو <span dir="ltr">O(n)</span> است (باید از head جلو رفت)، ولی درج در ابتدا <span dir="ltr">O(1)</span> است چون فقط اشاره‌گر head عوض می‌شود. ' +
+      'درج و حذف در وسط، بعد از رسیدن به گره، <span dir="ltr">O(1)</span> است — فقط اشاره‌گرها جابه‌جا می‌شوند و هیچ عنصری شیفت نمی‌خورد (برخلاف آرایه). ' +
+      'معکوس‌کردن هم با برگرداندن جهت اشاره‌گرهای next انجام می‌شود، بدون ساخت لیست جدید.</p></div>';
+    var q = function (s) { return root.querySelector('[data-r="' + s + '"]'); };
+
+    function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+    function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
+    function disp(v) { return /^-?\d+$/.test(String(v)) ? fa(Number(v)) : esc(v); }
+    function log(msg) {
+      logs.unshift(msg); logs = logs.slice(0, 6);
+      q('log').innerHTML = logs.map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('');
+    }
+    function draw(hlIndex, hlCls) {
+      var values = llToArray(head);
+      q('size').textContent = fa(values.length);
+      if (!values.length) {
+        q('list').innerHTML =
+          '<div class="cl-ll-wrap"><span class="cl-ll-tag">head (سر)</span>' +
+          '<div class="cl-ll-null">null</div></div>' +
+          '<div class="empty-state" dir="rtl">لیست خالی است</div>';
+        return;
+      }
+      q('list').innerHTML = values.map(function (v, i) {
+        var isHead = i === 0, isTail = i === values.length - 1;
+        var tag = isHead && isTail ? 'head / tail' : isHead ? 'head (سر)' : isTail ? 'tail (دم)' : '&nbsp;';
+        var cls = 'cl-ll-node' + (isHead ? ' is-head' : '') + (isTail ? ' is-tail' : '') +
+          (i === hlIndex && hlCls ? ' ' + hlCls : '');
+        return '<div class="cl-ll-wrap"><span class="cl-ll-tag' + (isTail && !isHead ? ' is-tail' : '') + '">' + tag + '</span>' +
+          '<div class="' + cls + '">' + disp(v) + '<small>[' + fa(i) + ']</small></div></div>' +
+          '<span class="cl-ll-arrow">→</span>';
+      }).join('') +
+        '<div class="cl-ll-wrap"><span class="cl-ll-tag">&nbsp;</span><div class="cl-ll-null">null</div></div>';
+    }
+    function flash(index, cls) {
+      draw(index, cls);
+      later(function () { draw(-1); }, 1100);
+    }
+    function animateIndices(last, finalCls, done) {
+      clearTimers();
+      (function step(i) {
+        draw(i, i === last ? finalCls : 'hl');
+        if (i < last) later(function () { step(i + 1); }, 420);
+        else if (done) later(done, 420);
+      })(0);
+    }
+    function readValue(required) {
+      var v = q('value').value.trim();
+      if (!v) {
+        if (required) { log('⚠️ اول یک مقدار وارد کن.'); q('value').focus(); return null; }
+        v = String(Math.floor(Math.random() * 90) + 10);
+      }
+      q('value').value = '';
+      return v;
+    }
+    function readIndex() {
+      var raw = q('index').value.trim(), v = Number(raw);
+      if (raw === '' || !isFinite(v) || Math.floor(v) !== v) {
+        log('⚠️ یک اندیس صحیح وارد کن.'); q('index').focus(); return null;
+      }
+      return v;
+    }
+    function full() {
+      if (llLength(head) < MAX) return false;
+      log('لیست پر است! (حداکثر ' + fa(MAX) + ' گره برای خوانایی)');
+      return true;
+    }
+
+    q('append').addEventListener('click', function () {
+      clearTimers(); if (full()) return;
+      var v = readValue(false);
+      head = llAppend(head, v);
+      flash(llLength(head) - 1, 'new');
+      log('append: «' + v + '» به انتهای لیست اضافه شد (اندیس ' + fa(llLength(head) - 1) + ')؛ گرهٔ قبلی حالا به آن اشاره می‌کند.');
+    });
+    q('prepend').addEventListener('click', function () {
+      clearTimers(); if (full()) return;
+      var v = readValue(false);
+      head = llPrepend(head, v);
+      flash(0, 'new');
+      log('prepend: «' + v + '» سرِ جدید لیست شد و next آن به head قبلی اشاره می‌کند — O(1)!');
+    });
+    q('insert-at').addEventListener('click', function () {
+      clearTimers(); if (full()) return;
+      var index = readIndex(); if (index == null) return;
+      var v = readValue(false), res = llInsertAt(head, index, v);
+      if (!res.ok) {
+        log('⛔ اندیس ' + fa(index) + ' معتبر نیست؛ برای درج باید بین ' + fa(0) + ' و ' + fa(llLength(head)) + ' باشد.');
+        return;
+      }
+      head = res.head;
+      flash(index, 'new');
+      log('درج: «' + v + '» در اندیس ' + fa(index) + ' نشست؛ اشاره‌گرهای دو طرفش به‌روز شدند.');
+    });
+    q('delete-value').addEventListener('click', function () {
+      clearTimers();
+      var v = readValue(true); if (v == null) return;
+      var res = llDeleteValue(head, v);
+      if (!res.deleted) { log('⛔ «' + v + '» در لیست نیست؛ چیزی حذف نشد.'); draw(-1); return; }
+      head = res.head; draw(-1);
+      log('حذف مقدار: «' + v + '» از اندیس ' + fa(res.index) + ' حذف شد و گرهٔ قبلش مستقیم به گرهٔ بعدش وصل شد.');
+    });
+    q('delete-index').addEventListener('click', function () {
+      clearTimers();
+      var index = readIndex(); if (index == null) return;
+      var res = llDeleteIndex(head, index);
+      if (!res.deleted) {
+        log('⛔ اندیس ' + fa(index) + ' معتبر نیست؛ لیست ' + fa(llLength(head)) + ' گره دارد.');
+        return;
+      }
+      head = res.head; draw(-1);
+      log('حذف اندیس: «' + res.value + '» از اندیس ' + fa(index) + ' حذف شد.');
+    });
+    q('search').addEventListener('click', function () {
+      var v = readValue(true); if (v == null) return;
+      if (!head) { log('لیست خالی است؛ چیزی برای جستجو نیست ⛔'); return; }
+      var index = llSearch(head, v), last = index >= 0 ? index : llLength(head) - 1;
+      log('در حال جستجوی «' + v + '» از head به جلو…');
+      animateIndices(last, index >= 0 ? 'found' : 'danger', function () {
+        log(index >= 0
+          ? '✅ «' + v + '» در اندیس ' + fa(index) + ' پیدا شد (' + fa(index + 1) + ' گره بررسی شد).'
+          : '⛔ «' + v + '» در لیست نیست؛ همهٔ ' + fa(llLength(head)) + ' گره بررسی شدند و به null رسیدیم.');
+      });
+    });
+    q('reverse').addEventListener('click', function () {
+      if (llLength(head) < 2) { log('لیست کمتر از دو گره دارد؛ معکوس‌کردن اثری ندارد.'); return; }
+      head = llReverse(head);
+      log('در حال معکوس‌کردن جهت اشاره‌گرها…');
+      animateIndices(llLength(head) - 1, 'found', function () {
+        draw(-1);
+        log('↩ reverse انجام شد: head و tail جابه‌جا شدند و جهت همهٔ اشاره‌گرهای next برعکس شد.');
+      });
+    });
+    q('clear').addEventListener('click', function () {
+      clearTimers(); head = null; draw(-1);
+      log('لیست پاک شد؛ head حالا به null اشاره می‌کند.');
+    });
+    q('value').addEventListener('keydown', function (e) { if (e.key === 'Enter') q('append').click(); });
+    q('index').addEventListener('keydown', function (e) { if (e.key === 'Enter') q('insert-at').click(); });
+    draw(-1);
+    log('لیست آماده است؛ append/prepend کن، در اندیسی درج کن یا چیزی را جستجو کن 🔗');
+    registerCleanup(clearTimers);
+  }
+
   /* ================= MAIN VIEW ================= */
   function renderVisualizer(container) {
     injectStyle();
@@ -503,7 +1035,9 @@
       { id: 'sorting', label: '📊 مرتب‌سازی', build: buildSorting },
       { id: 'path', label: '🗺 مسیریابی', build: buildPath },
       { id: 'binary', label: '🔍 جستجوی دودویی', build: buildBinary },
-      { id: 'stackqueue', label: '🥞 پشته و صف', build: buildStackQueue }
+      { id: 'stackqueue', label: '🥞 پشته و صف', build: buildStackQueue },
+      { id: 'bst', label: '🌳 درخت جست‌وجوی دودویی', build: buildBST },
+      { id: 'linkedlist', label: '🔗 لیست پیوندی', build: buildLinkedList }
     ];
     container.innerHTML =
       '<div class="cl-viz"><h2 class="section-title">🎬 مصورساز الگوریتم‌ها</h2>' +

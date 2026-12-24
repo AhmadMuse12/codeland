@@ -1,4 +1,4 @@
-const CACHE = 'codeland-v1';
+const CACHE = 'codeland-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,12 @@ const ASSETS = [
   './js/app.js',
   './js/labs.js',
   './js/viz.js',
+  './js/data2.js',
+  './js/pylite.js',
+  './js/sqlengine.js',
+  './js/termgit.js',
+  './js/tools2.js',
+  './js/langviews.js',
   './manifest.webmanifest',
   './icon.svg'
 ];
