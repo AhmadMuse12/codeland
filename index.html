@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>کدلند | CodeLand — پلتفرم ابزارهای توسعه‌دهنده</title>
+<meta name="description" content="کدلند: مجموعه‌ای از ابزارهای آنلاین فارسی برای توسعه‌دهندگان؛ فرمت JSON، دیکود JWT، تست Regex، پلی‌گراند کد، ویژوالایزر الگوریتم و ده‌ها ابزار کاربردی دیگر — رایگان و آفلاین.">
+<meta name="keywords" content="ابزار توسعه دهنده, JSON formatter, JWT decoder, regex tester, کدلند, CodeLand, ابزار برنامه نویسی">
+<meta name="author" content="AhmadReza">
+<meta name="theme-color" content="#0d1117">
+<meta name="color-scheme" content="dark light">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CodeLand | کدلند">
+<meta property="og:title" content="کدلند | CodeLand — پلتفرم ابزارهای توسعه‌دهنده">
+<meta property="og:description" content="بیش از ۴۰ ابزار فارسی برای توسعه‌دهندگان: JSON، JWT، Regex، Cron، رنگ، شبکه و بیشتر — سریع، رایگان، آفلاین.">
+<meta property="og:locale" content="fa_IR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="کدلند | CodeLand">
+<meta name="twitter:description" content="پلتفرم فارسی ابزارهای توسعه‌دهنده — رایگان و آفلاین.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%23238636'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='monospace' font-weight='bold'%3E%3C/%3E%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script>
+/* Apply saved theme before first paint to avoid flash */
+try{var s=JSON.parse(localStorage.getItem('codeland-state-v1')||'{}');if(s.theme)document.documentElement.dataset.theme=s.theme;}catch(e){}
+</script>
+</head>
+<body>
+<a class="skip-link" href="#view">پرش به محتوا</a>
+
+<header class="topbar">
+  <button class="icon-btn hamburger" id="hamburger" aria-label="باز و بسته کردن منو" aria-expanded="false">☰</button>
+  <a class="logo" href="#/dashboard" aria-label="کدلند — خانه">
+    <span class="logo-mark" aria-hidden="true">&lt;/&gt;</span>
+    <span class="logo-text">کدلند <span class="logo-en" dir="ltr">CodeLand</span></span>
+  </a>
+  <button class="search-trigger" id="searchTrigger" type="button" aria-label="جست‌وجو (Ctrl+K)">
+    <span aria-hidden="true">🔍</span>
+    <span class="search-trigger-label">جست‌وجوی ابزار…</span>
+    <span class="kbd" dir="ltr">Ctrl K</span>
+  </button>
+  <div class="topbar-actions">
+    <button class="btn btn-ghost btn-sm install-btn" id="installBtn" type="button" hidden>⬇ نصب اپ</button>
+    <button class="icon-btn" id="themeToggle" type="button" aria-label="تغییر تم روشن/تیره" title="تغییر تم">🌙</button>
+    <a class="icon-btn" href="https://github.com/AhmadMuse12/codeland" target="_blank" rel="noopener" aria-label="گیت‌هاب کدلند" title="GitHub">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+    </a>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="ناوبری اصلی">
+    <ul class="nav-list">
+      <li><a class="nav-item" href="#/dashboard" data-view="dashboard"><span class="nav-icon" aria-hidden="true">🏠</span><span>داشبورد</span></a></li>
+      <li><a class="nav-item" href="#/playground" data-view="playground"><span class="nav-icon" aria-hidden="true">🎮</span><span>پلی‌گراند</span></a></li>
+      <li><a class="nav-item" href="#/runner" data-view="runner"><span class="nav-icon" aria-hidden="true">▶️</span><span>اجرای JS</span></a></li>
+      <li><a class="nav-item" href="#/tools" data-view="tools"><span class="nav-icon" aria-hidden="true">🧰</span><span>ابزارها</span><span class="badge nav-badge" id="toolsCountBadge"></span></a></li>
+      <li><a class="nav-item" href="#/visualizer" data-view="visualizer"><span class="nav-icon" aria-hidden="true">📊</span><span>ویژوالایزر</span></a></li>
+      <li><a class="nav-item" href="#/api" data-view="api"><span class="nav-icon" aria-hidden="true">🌐</span><span>تست API</span></a></li>
+      <li><a class="nav-item" href="#/snippets" data-view="snippets"><span class="nav-icon" aria-hidden="true">✂️</span><span>اسنیپت‌ها</span></a></li>
+      <li><a class="nav-item" href="#/cheatsheets" data-view="cheatsheets"><span class="nav-icon" aria-hidden="true">📚</span><span>چیت‌شیت</span></a></li>
+      <li><a class="nav-item" href="#/typing" data-view="typing"><span class="nav-icon" aria-hidden="true">⌨️</span><span>تست تایپ کد</span></a></li>
+      <li class="nav-sep" aria-hidden="true"></li>
+      <li><a class="nav-item" href="#/settings" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙️</span><span>تنظیمات</span></a></li>
+    </ul>
+    <div class="sidebar-foot">
+      <p class="muted">همه‌چیز داخل مرورگر شما اجرا می‌شود؛ داده‌ای ارسال نمی‌شود.</p>
+      <button class="btn btn-ghost btn-sm install-btn" type="button" hidden>⬇ نصب کدلند</button>
+    </div>
+  </nav>
+  <div class="sidebar-scrim" id="sidebarScrim" hidden></div>
+
+  <main class="main" id="main">
+    <div id="view" class="view" tabindex="-1"></div>
+    <footer class="footer">
+      <span>کدلند — ساخته‌شده با ❤️ برای توسعه‌دهندگان فارسی‌زبان</span>
+      <span class="footer-sep" aria-hidden="true">•</span>
+      <a href="https://github.com/AhmadMuse12/codeland" target="_blank" rel="noopener" dir="ltr">GitHub</a>
+      <span class="footer-sep" aria-hidden="true">•</span>
+      <span>برای جست‌وجو <span class="kbd" dir="ltr">Ctrl+K</span> را بزنید</span>
+    </footer>
+  </main>
+</div>
+
+<!-- Command palette -->
+<div class="palette-overlay" id="paletteOverlay" hidden>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="پالت فرمان">
+    <div class="palette-head">
+      <span aria-hidden="true">🔍</span>
+      <input class="palette-input" id="paletteInput" type="text" placeholder="نام ابزار یا بخش را بنویسید…" autocomplete="off" spellcheck="false" aria-label="جست‌وجو در ابزارها">
+      <span class="kbd" dir="ltr">Esc</span>
+    </div>
+    <ul class="palette-list" id="paletteList" role="listbox" aria-label="نتایج جست‌وجو"></ul>
+    <div class="palette-foot muted">
+      <span><span class="kbd" dir="ltr">↑↓</span> انتخاب</span>
+      <span><span class="kbd" dir="ltr">Enter</span> باز کردن</span>
+      <span><span class="kbd" dir="ltr">Esc</span> بستن</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="false"></div>
+
+<noscript><div style="padding:2rem;text-align:center">کدلند برای اجرا به جاوااسکریپت نیاز دارد. لطفاً آن را فعال کنید.</div></noscript>
+
+<script type="module" src="js/tools.js"></script>
+<script type="module" src="js/data.js"></script>
+<script type="module" src="js/app.js"></script>
+<script type="module" src="js/labs.js"></script>
+<script type="module" src="js/viz.js"></script>
+</body>
+</html>
